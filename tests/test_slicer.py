@@ -2,6 +2,8 @@ import unittest
 
 from llm_slicer import (
     GPT3_175B,
+    LLAMA2_7B,
+    LLAMA2_13B,
     LLAMA2_70B,
     A100_80G,
     A6000_48G,
@@ -9,6 +11,10 @@ from llm_slicer import (
     search,
     plan_uniform,
     run_matrix,
+    sweep,
+    phase_shifts,
+    attention_share,
+    max_context,
 )
 from llm_slicer.planner import split_proportional
 
@@ -58,6 +64,32 @@ class TestTensorParallel(unittest.TestCase):
         rows = run_matrix([1, 4])
         self.assertAlmostEqual(rows[0]["weight_mb_per_rank"] /
                                rows[1]["weight_mb_per_rank"], 4.0, places=1)
+
+
+class TestPhase(unittest.TestCase):
+    def test_context_growth_flips_parallel_strategy(self):
+        # 13B on 8x4090 goes PP-heavy at short context and TP-heavy at long
+        # context because attention FLOPs grow as seq^2.
+        pts = sweep(LLAMA2_13B, [RTX4090_24G] * 8,
+                    [1024, 4096, 16384, 32768, 65536])
+        shifts = phase_shifts(pts)
+        self.assertTrue(shifts, "expected at least one phase shift")
+        self.assertLess(shifts[0]["seq_before"], shifts[0]["seq_after"])
+        self.assertNotEqual(
+            max(p.plan.tp for p in pts if p.feasible),
+            min(p.plan.tp for p in pts if p.feasible),
+        )
+
+    def test_attention_share_grows_with_context(self):
+        self.assertLess(attention_share(LLAMA2_7B, 2048),
+                        attention_share(LLAMA2_7B, 65536))
+        self.assertGreater(attention_share(LLAMA2_7B, 1 << 19), 0.9)
+
+    def test_more_vram_supports_longer_context(self):
+        small = max_context(LLAMA2_70B, [RTX4090_24G] * 8)
+        big = max_context(LLAMA2_70B, [A100_80G] * 8)
+        self.assertGreater(small, 0)
+        self.assertGreater(big, small)
 
 
 if __name__ == "__main__":

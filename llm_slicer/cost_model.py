@@ -76,6 +76,17 @@ def activation_bytes(spec: ModelSpec, batch: int, seq_len: int) -> int:
     return batch * seq_len * spec.hidden * spec.dtype_bytes
 
 
+def attention_flops(spec: ModelSpec, batch: int, seq_len: int) -> float:
+    """Causal self-attention FLOPs for ONE layer.
+
+    QK^T and AV are both O(seq^2 * hidden); the causal mask halves the work, so
+    the total is ~2 * batch * seq^2 * hidden. This quadratic term is what makes
+    long-context prefill behave very differently from short prompts: at seq=2k
+    it is negligible next to the linear matmul cost, but past ~64k it dominates.
+    """
+    return 2.0 * batch * seq_len * seq_len * spec.hidden
+
+
 def tp_allreduce_bytes(spec: ModelSpec, tp: int, batch: int, seq_len: int) -> float:
     """Ring all-reduce volume: 2 * (n - 1) / n * message."""
     if tp <= 1:
