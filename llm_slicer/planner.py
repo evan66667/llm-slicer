@@ -22,6 +22,7 @@ from .cost_model import (
     ModelSpec,
     GIB,
     activation_bytes,
+    attention_flops,
     kv_cache_bytes,
     tp_allreduce_bytes,
 )
@@ -109,7 +110,10 @@ def stage_time_ms(spec: ModelSpec, stage: List[DeviceSpec], layers: int,
     bw = min(d.bandwidth_gbps for d in stage)
     tokens = batch * seq_len
 
-    flops = 2.0 * spec.params_per_layer * tokens * layers / tp
+    # Linear matmul FLOPs (weights) + quadratic attention FLOPs (long context).
+    linear = 2.0 * spec.params_per_layer * tokens
+    attn = attention_flops(spec, batch, seq_len)
+    flops = (linear + attn) * layers / tp
     compute_ms = flops / (slowest * 1e12) * 1000.0
 
     vol = tp_allreduce_bytes(spec, tp, batch, seq_len) * layers

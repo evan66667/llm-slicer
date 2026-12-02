@@ -5,6 +5,8 @@ Run:  python demo.py
 """
 
 from llm_slicer import (
+    LLAMA2_7B,
+    LLAMA2_13B,
     LLAMA2_70B,
     GPT3_175B,
     A100_80G,
@@ -17,6 +19,10 @@ from llm_slicer import (
     plan_uniform,
     plan_hetero,
     run_matrix,
+    sweep,
+    phase_shifts,
+    attention_share,
+    max_context,
 )
 
 BATCH = 1
@@ -103,9 +109,43 @@ def section_tp_verify():
     print("\n  tp=8 时每卡权重降到 1/8, 而误差仍在 float32 舍入量级 (~1e-7)。")
 
 
+def section_phase():
+    hr("5. 切分相变图谱：上下文变长，最优策略会翻转")
+    seqs = [4096, 8192, 16384, 24576, 32768, 49152, 65536]
+    cases = [
+        ("LLaMA-2-7B / 8xRTX4090-24G", LLAMA2_7B, [RTX4090_24G] * 8),
+        ("LLaMA-2-13B / 8xRTX4090-24G", LLAMA2_13B, [RTX4090_24G] * 8),
+    ]
+    for title, spec, devs in cases:
+        print(f"\n--- {title} ---")
+        pts = sweep(spec, devs, seqs)
+        for p in pts:
+            if p.feasible:
+                print(f"  seq={p.seq_len:6d}  tp={p.plan.tp} pp={p.plan.pp}  "
+                      f"attn={attention_share(spec, p.seq_len)*100:4.1f}%  "
+                      f"{p.plan.total_ms:8.0f} ms")
+            else:
+                print(f"  seq={p.seq_len:6d}  OOM")
+        for s in phase_shifts(pts):
+            print(f"  ==> 相变: {s['from']} -> {s['to']}  "
+                  f"(发生在 {s['seq_before']}~{s['seq_after']} tokens 之间)")
+    print("\n  原因: 注意力计算随 seq^2 增长, TP 通信只随 seq 增长;")
+    print("  上下文一长, 切计算(TP)就比忍受流水线气泡(PP)更划算, 策略因此翻转。")
+
+    print("\n--- 显存悬崖: 各集群最大可支撑上下文长度 ---")
+    for title, spec, devs in [
+        ("70B / 8xRTX4090-24G", LLAMA2_70B, [RTX4090_24G] * 8),
+        ("70B / 8xA100-80G", LLAMA2_70B, [A100_80G] * 8),
+        ("70B / 4xA100+4xA6000", LLAMA2_70B, [A100_80G] * 4 + [A6000_48G] * 4),
+    ]:
+        mc = max_context(spec, devs)
+        print(f"  {title:24s} max_context ≈ {mc:>9,d} tokens")
+
+
 if __name__ == "__main__":
     section_memory()
     section_scenarios()
     section_hetero_vs_uniform()
     section_tp_verify()
+    section_phase()
     print("\n完成。")
