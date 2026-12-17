@@ -398,6 +398,10 @@ for p in partials[1:]:
 
 ## 11. 怎么复现
 
+完整代码、全部配图原件和终端原始输出都在这里（`main` 分支，图和数字都能逐个对上）：
+
+> https://github.com/evan66667/llm-slicer
+
 我在自己电脑上跑的环境：
 
 ```
@@ -486,3 +490,7 @@ adb shell am start -n com.example.llmedge/.MainActivity --ei model 2 --ei bits 2
 ## AI 辅助说明
 
 集群那部分的代码和全部数值，是我在本机跑 `python demo.py` 和 `python -m unittest` 得到的真实输出，整理成表格时没有改动，原始输出也存进了 `docs/assets/`。第 8 节的 Android App 是我在 AI 助手辅助下完成的（布局、打包脚本、公式的 Java 版本），但 APK 是我自己用 SDK 工具链打包、装进模拟器运行后截的图，截图未做任何数值改动。第 5 节的公式推导同样是在 AI 助手辅助下推出，再用二分脚本在程序里验证（差值小于 1 token）。引用他人工作的部分已在上面的参考文献里列出。
+
+---
+
+代码仓库：https://github.com/evan66667/llm-slicer （Python 工具 + Android App + 本文全部配图）
