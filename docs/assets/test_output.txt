@@ -1,0 +1,15 @@
+test_attention_share_grows_with_context (test_slicer.TestPhase) ... ok
+test_context_growth_flips_parallel_strategy (test_slicer.TestPhase) ... ok
+test_more_vram_supports_longer_context (test_slicer.TestPhase) ... ok
+test_70b_fits_on_8xa100 (test_slicer.TestPlanner) ... ok
+test_70b_rejected_on_8x4090 (test_slicer.TestPlanner) ... ok
+test_heterogeneous_beats_uniform (test_slicer.TestPlanner) ... ok
+test_proportional_sum (test_slicer.TestSplit) ... ok
+test_ratio_follows_capacity (test_slicer.TestSplit) ... ok
+test_numerically_lossless (test_slicer.TestTensorParallel) ... ok
+test_weight_memory_shrinks (test_slicer.TestTensorParallel) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.454s
+
+OK

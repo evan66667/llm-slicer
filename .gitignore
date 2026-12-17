@@ -11,3 +11,9 @@ venv/
 .idea/
 .vscode/
 *.log
+
+# Android build outputs
+android/build/
+android/local.properties
+android/app-debug.apk
+android/*.idsig
